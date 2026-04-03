@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI News Dashboard</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+        }
+        
+        :root {
+            --primary: #76b900;
+            --primary-dark: #4a7c00;
+            --bg: #f5f5f5;
+            --card: #ffffff;
+            --text: #333333;
+            --text-light: #666666;
+        }
+        
+        body {
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            padding-bottom: 80px;
+        }
+        
+        .header {
+            background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+            color: white;
+            padding: 20px;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+        
+        .header h1 {
+            font-size: 20px;
+            margin-bottom: 5px;
+        }
+        
+        .header p {
+            font-size: 12px;
+            opacity: 0.9;
+        }
+        
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 15px;
+            padding: 15px;
+        }
+        
+        .stat-card {
+            background: var(--card);
+            padding: 20px;
+            border-radius: 16px;
+            text-align: center;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+        }
+        
+        .stat-value {
+            font-size: 32px;
+            font-weight: 700;
+            color: var(--primary);
+            margin-bottom: 5px;
+        }
+        
+        .stat-label {
+            font-size: 12px;
+            color: var(--text-light);
+        }
+        
+        .section {
+            padding: 15px;
+        }
+        
+        .section-title {
+            font-size: 16px;
+            font-weight: 600;
+            margin-bottom: 15px;
+        }
+        
+        .chart-container {
+            background: var(--card);
+            padding: 15px;
+            border-radius: 16px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+        }
+        
+        .actions {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+            padding: 0 15px;
+        }
+        
+        .action-btn {
+            background: var(--card);
+            padding: 15px;
+            border-radius: 12px;
+            border: none;
+            text-align: center;
+            cursor: pointer;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+        }
+        
+        .action-btn:active {
+            transform: scale(0.98);
+        }
+        
+        .action-icon {
+            font-size: 24px;
+            margin-bottom: 8px;
+        }
+        
+        .action-label {
+            font-size: 12px;
+            color: var(--text-light);
+        }
+        
+        .recent-posts {
+            padding: 15px;
+        }
+        
+        .post-card {
+            background: var(--card);
+            padding: 15px;
+            border-radius: 12px;
+            margin-bottom: 10px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+        }
+        
+        .post-date {
+            font-size: 10px;
+            color: var(--text-light);
+            margin-bottom: 8px;
+        }
+        
+        .post-content {
+            font-size: 14px;
+            line-height: 1.5;
+            margin-bottom: 10px;
+        }
+        
+        .post-stats {
+            display: flex;
+            gap: 15px;
+            font-size: 12px;
+            color: var(--text-light);
+        }
+        
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0,0,0,0.5);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+        
+        .modal.active {
+            display: flex;
+        }
+        
+        .modal-content {
+            background: var(--card);
+            border-radius: 20px;
+            padding: 20px;
+            width: 100%;
+            max-width: 400px;
+            max-height: 80vh;
+            overflow-y: auto;
+        }
+        
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+        
+        .modal-close {
+            background: none;
+            border: none;
+            font-size: 24px;
+            cursor: pointer;
+        }
+        
+        .form-group {
+            margin-bottom: 15px;
+        }
+        
+        .form-group label {
+            display: block;
+            font-size: 12px;
+            color: var(--text-light);
+            margin-bottom: 8px;
+        }
+        
+        .form-group input,
+        .form-group textarea {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #ddd;
+            border-radius: 10px;
+            font-size: 14px;
+            outline: none;
+        }
+        
+        .form-group textarea {
+            min-height: 120px;
+            resize: vertical;
+        }
+        
+        .submit-btn {
+            width: 100%;
+            padding: 15px;
+            background: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        
+        .bottom-nav {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: var(--card);
+            display: flex;
+            justify-content: space-around;
+            padding: 10px;
+            box-shadow: 0 -2px 10px rgba(0,0,0,0.05);
+        }
+        
+        .nav-item {
+            text-align: center;
+            padding: 8px 15px;
+            cursor: pointer;
+            color: var(--text-light);
+        }
+        
+        .nav-item.active {
+            color: var(--primary);
+        }
+        
+        .nav-icon {
+            font-size: 20px;
+            margin-bottom: 4px;
+        }
+        
+        .nav-label {
+            font-size: 10px;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>📊 AI News Dashboard</h1>
+        <p>إدارة قناة أخبار الذكاء الاصطناعي</p>
+    </div>
+    
+    <div class="stats">
+        <div class="stat-card">
+            <div class="stat-value">1,247</div>
+            <div class="stat-label">المشتركين</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-value">89</div>
+            <div class="stat-label">منشور اليوم</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-value">45%</div>
+            <div class="stat-label">معدل الفتح</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-value">12</div>
+            <div class="stat-label">ساعة نشاط</div>
+        </div>
+    </div>
+    
+    <div class="section">
+        <div class="section-title">📈 إحصائيات الأسبوع</div>
+        <div class="chart-container">
+            <canvas id="weeklyChart"></canvas>
+        </div>
+    </div>
+    
+    <div class="section">
+        <div class="section-title">⚡ إجراءات سريعة</div>
+        <div class="actions">
+            <button class="action-btn" onclick="openPostModal()">
+                <div class="action-icon">📝</div>
+                <div class="action-label">منشور جديد</div>
+            </button>
+            <button class="action-btn" onclick="sendNewsNow()">
+                <div class="action-icon">📤</div>
+                <div class="action-label">إرسال الأخبار</div>
+            </button>
+            <button class="action-btn" onclick="viewStats()">
+                <div class="action-icon">📊</div>
+                <div class="action-label">إحصائيات</div>
+            </button>
+            <button class="action-btn" onclick="settings()">
+                <div class="action-icon">⚙️</div>
+                <div class="action-label">إعدادات</div>
+            </button>
+        </div>
+    </div>
+    
+    <div class="section">
+        <div class="section-title">📰 آخر المنشورات</div>
+        <div id="recentPosts">
+            <!-- Will be populated -->
+        </div>
+    </div>
+    
+    <div class="modal" id="postModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>📝 منشور جديد</h3>
+                <button class="modal-close" onclick="closePostModal()">×</button>
+            </div>
+            
+            <div class="form-group">
+                <label>المحتوى</label>
+                <textarea id="postContent" placeholder="اكتب محتوى المنشور..."></textarea>
+            </div>
+            
+            <div class="form-group">
+                <label>الرابط (اختياري)</label>
+                <input type="url" id="postLink" placeholder="https://...">
+            </div>
+            
+            <div class="form-group">
+                <label>الجدولة</label>
+                <input type="datetime-local" id="postSchedule">
+            </div>
+            
+            <button class="submit-btn" onclick="submitPost()">نشر الآن</button>
+        </div>
+    </div>
+    
+    <div class="bottom-nav">
+        <div class="nav-item active">
+            <div class="nav-icon">📊</div>
+            <div class="nav-label">لوحة التحكم</div>
+        </div>
+        <div class="nav-item">
+            <div class="nav-icon">📝</div>
+            <div class="nav-label">المنشورات</div>
+        </div>
+        <div class="nav-item">
+            <div class="nav-icon">👥</div>
+            <div class="nav-label">المشتركين</div>
+        </div>
+        <div class="nav-item">
+            <div class="nav-icon">⚙️</div>
+            <div class="nav-label">الإعدادات</div>
+        </div>
+    </div>
+    
+    <script>
+        // Initialize Telegram WebApp
+        const tg = window.Telegram.WebApp;
+        tg.ready();
+        tg.expand();
+        
+        // Sample data
+        const recentPosts = [
+            {
+                content: '🤖 OpenAI's President: كل شيء على AI Agents!',
+                date: '2026-04-02 09:00',
+                views: 234,
+                clicks: 45
+            },
+            {
+                content: '📰 ملخص أخبار AI - 1 أبريل 2026',
+                date: '2026-04-01 09:00',
+                views: 312,
+                clicks: 67
+            },
+            {
+                content: '🔥 Ben's Bites: داخل ملفات Claude Code المسربة',
+                date: '2026-03-31 09:00',
+                views: 189,
+                clicks: 38
+            }
+        ];
+        
+        // Render recent posts
+        function renderRecentPosts() {
+            const container = document.getElementById('recentPosts');
+            container.innerHTML = '';
+            
+            recentPosts.forEach(post => {
+                const card = document.createElement('div');
+                card.className = 'post-card';
+                card.innerHTML = `
+                    <div class="post-date">📅 ${post.date}</div>
+                    <div class="post-content">${post.content}</div>
+                    <div class="post-stats">
+                        <span>👁 ${post.views}</span>
+                        <span>👆 ${post.clicks}</span>
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+        }
+        
+        // Initialize chart
+        function initChart() {
+            const ctx = document.getElementById('weeklyChart').getContext('2d');
+            
+            new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: ['السبت', 'الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة'],
+                    datasets: [{
+                        label: 'المشاهدات',
+                        data: [65, 78, 90, 81, 56, 55, 89],
+                        borderColor: '#76b900',
+                        backgroundColor: 'rgba(118, 185, 0, 0.1)',
+                        tension: 0.4,
+                        fill: true
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: false
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true
+                        }
+                    }
+                }
+            });
+        }
+        
+        // Modal functions
+        function openPostModal() {
+            document.getElementById('postModal').classList.add('active');
+        }
+        
+        function closePostModal() {
+            document.getElementById('postModal').classList.remove('active');
+        }
+        
+        // Actions
+        function sendNewsNow() {
+            tg.showPopup({
+                title: 'إرسال الأخبار',
+                message: 'هل تريد إرسال ملخص الأخبار الآن؟',
+                buttons: [
+                    {id: 'yes', type: 'default', text: '✅ نعم'},
+                    {id: 'no', type: 'destructive', text: '❌ لا'}
+                ]
+            }, (buttonId) => {
+                if (buttonId === 'yes') {
+                    // Call the news aggregator
+                    tg.showAlert('جاري الإرسال...');
+                }
+            });
+        }
+        
+        function viewStats() {
+            tg.showPopup({
+                title: '📊 إحصائيات',
+                message: 'القناة: @Velox_AI_News\nالمشتركين: 1,247\nمعدل النمو: +5.2%\nالمشاهدات اليوم: 89',
+                buttons: [
+                    {id: 'ok', type: 'default', text: 'حسناً'}
+                ]
+            });
+        }
+        
+        function settings() {
+            tg.showPopup({
+                title: '⚙️ الإعدادات',
+                message: 'وقت الإرسال: 9:00 صباحًا\nالمصادر: The Neuron, TLDR AI, Ben\'s Bites',
+                buttons: [
+                    {id: 'ok', type: 'default', text: 'حسناً'}
+                ]
+            });
+        }
+        
+        function submitPost() {
+            const content = document.getElementById('postContent').value;
+            
+            if (!content.trim()) {
+                tg.showAlert('اكتب محتوى المنشور!');
+                return;
+            }
+            
+            // Here you would send to your backend
+            tg.showAlert('تم النشر بنجاح! ✅');
+            closePostModal();
+            
+            // Add to recent posts
+            recentPosts.unshift({
+                content: content,
+                date: new Date().toLocaleString('ar-EG'),
+                views: 0,
+                clicks: 0
+            });
+            
+            renderRecentPosts();
+        }
+        
+        // Initialize
+        renderRecentPosts();
+        initChart();
+        
+        // Set up main button
+        tg.MainButton.setText('🔄 تحديث الأخبار');
+        tg.MainButton.show();
+        tg.MainButton.onClick(() => {
+            sendNewsNow();
+        });
+    </script>
+</body>
+</html>
