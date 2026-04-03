@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>عقارات الفخامة</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
+        :root { --primary: #76b900; --primary-dark: #4a7c00; --bg: #f5f5f5; --card: #ffffff; --text: #333; --text-light: #666; }
+        body { background: var(--bg); color: var(--text); min-height: 100vh; padding-bottom: 80px; }
+        .header { background: linear-gradient(135deg, var(--primary), var(--primary-dark)); color: white; padding: 20px; text-align: center; position: sticky; top: 0; z-index: 100; }
+        .header h1 { font-size: 20px; margin-bottom: 5px; }
+        .header p { font-size: 12px; opacity: 0.9; }
+        .search-box { padding: 15px; background: var(--card); }
+        .search-box input { width: 100%; padding: 12px 15px; border: 1px solid #ddd; border-radius: 25px; font-size: 14px; outline: none; }
+        .filters { display: flex; gap: 10px; padding: 0 15px 15px; overflow-x: auto; background: var(--card); }
+        .filter-btn { padding: 8px 16px; border-radius: 20px; border: 1px solid #ddd; background: var(--bg); color: var(--text); font-size: 12px; white-space: nowrap; cursor: pointer; }
+        .filter-btn.active { background: var(--primary); color: white; border-color: var(--primary); }
+        .properties { padding: 15px; }
+        .property-card { background: var(--card); border-radius: 16px; overflow: hidden; margin-bottom: 15px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); cursor: pointer; transition: transform 0.2s; }
+        .property-card:active { transform: scale(0.98); }
+        .property-image { width: 100%; height: 120px; background: linear-gradient(135deg, var(--primary), var(--primary-dark)); display: flex; align-items: center; justify-content: center; color: white; font-size: 40px; }
+        .property-info { padding: 15px; }
+        .property-badge { display: inline-block; background: rgba(118,185,0,0.1); color: var(--primary); padding: 4px 10px; border-radius: 12px; font-size: 10px; margin-bottom: 8px; }
+        .property-title { font-size: 15px; font-weight: 600; margin-bottom: 8px; }
+        .property-location { font-size: 12px; color: var(--text-light); margin-bottom: 10px; display: flex; align-items: center; gap: 5px; }
+        .property-details { display: flex; gap: 12px; font-size: 11px; color: var(--text-light); margin-bottom: 10px; }
+        .property-price { font-size: 18px; font-weight: 700; color: var(--primary); }
+        .chat-button { position: fixed; bottom: 20px; left: 20px; right: 20px; padding: 15px; background: var(--primary); color: white; border: none; border-radius: 25px; font-size: 16px; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 10px; box-shadow: 0 4px 15px rgba(118,185,0,0.3); }
+        .loading { text-align: center; padding: 40px; color: var(--text-light); }
+        .error { text-align: center; padding: 40px; color: #f44336; }
+        .stats-bar { display: flex; justify-content: space-around; padding: 15px; background: var(--card); margin: 15px; border-radius: 12px; }
+        .stat-item { text-align: center; }
+        .stat-value { font-size: 20px; font-weight: 700; color: var(--primary); }
+        .stat-label { font-size: 10px; color: var(--text-light); }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>🏠 عقارات الفخامة</h1>
+        <p id="updateTime">جاري التحميل...</p>
+    </div>
+    
+    <div class="stats-bar" id="statsBar" style="display: none;">
+        <div class="stat-item">
+            <div class="stat-value" id="totalCount">0</div>
+            <div class="stat-label">عقار متاح</div>
+        </div>
+        <div class="stat-item">
+            <div class="stat-value" id="avgPrice">0</div>
+            <div class="stat-label">متوسط السعر</div>
+        </div>
+    </div>
+    
+    <div class="search-box">
+        <input type="text" id="searchInput" placeholder="ابحث عن عقار (الموقع، النوع، السعر)...">
+    </div>
+    
+    <div class="filters">
+        <button class="filter-btn active" data-filter="all">الكل</button>
+        <button class="filter-btn" data-filter="شقة">شقق</button>
+        <button class="filter-btn" data-filter="فيلا">فيلات</button>
+        <button class="filter-btn" data-filter="محل">محلات</button>
+        <button class="filter-btn" data-filter="أرض">أراضي</button>
+    </div>
+    
+    <div class="properties" id="propertiesContainer">
+        <div class="loading">⏳ جاري تحميل العقارات...</div>
+    </div>
+    
+    <button class="chat-button" onclick="openTelegram()">
+        💬 تواصل معنا على Telegram
+    </button>
+
+    <script>
+        const tg = window.Telegram?.WebApp;
+        if (tg) { tg.ready(); tg.expand(); }
+        
+        let allProperties = [];
+        let currentFilter = 'all';
+        
+        // API endpoint (change to your server URL for production)
+        const API_URL = window.location.hostname === 'localhost' 
+            ? 'http://localhost:8080/api/properties'
+            : 'https://velox-ai-agency.github.io/telegram-mini-apps/data/properties.json';
+        
+        async function loadProperties() {
+            try {
+                const response = await fetch(API_URL);
+                const data = await response.json();
+                allProperties = data.properties || [];
+                
+                // Update stats
+                document.getElementById('totalCount').textContent = allProperties.length;
+                const avgPrice = Math.round(allProperties.reduce((sum, p) => sum + p.price, 0) / allProperties.length);
+                document.getElementById('avgPrice').textContent = (avgPrice / 1000).toFixed(0) + 'K';
+                document.getElementById('statsBar').style.display = 'flex';
+                
+                // Update time
+                const lastUpdated = data.lastUpdated || new Date().toISOString();
+                document.getElementById('updateTime').textContent = 'آخر تحديث: ' + new Date(lastUpdated).toLocaleDateString('ar-EG');
+                
+                renderProperties();
+            } catch (error) {
+                console.error('Error loading properties:', error);
+                document.getElementById('propertiesContainer').innerHTML = 
+                    '<div class="error">❌ خطأ في تحميل البيانات<br><small>' + error.message + '</small></div>';
+            }
+        }
+        
+        function renderProperties(filter = currentFilter, search = '') {
+            const container = document.getElementById('propertiesContainer');
+            
+            let filtered = allProperties;
+            
+            // Apply type filter
+            if (filter !== 'all') {
+                filtered = filtered.filter(p => p.type === filter);
+            }
+            
+            // Apply search
+            if (search) {
+                const s = search.toLowerCase();
+                filtered = filtered.filter(p => 
+                    p.title.toLowerCase().includes(s) ||
+                    p.location.toLowerCase().includes(s) ||
+                    p.area.toLowerCase().includes(s) ||
+                    (p.price + '').includes(s)
+                );
+            }
+            
+            if (filtered.length === 0) {
+                container.innerHTML = '<div class="loading">لا توجد عقارات مطابقة</div>';
+                return;
+            }
+            
+            container.innerHTML = '';
+            
+            filtered.forEach(property => {
+                const card = document.createElement('div');
+                card.className = 'property-card';
+                card.onclick = () => viewProperty(property);
+                
+                const typeEmoji = {
+                    'شقة': '🏢',
+                    'فيلا': '🏡',
+                    'محل': '🏪',
+                    'أرض': '🌍'
+                }[property.type] || '🏠';
+                
+                card.innerHTML = `
+                    <div class="property-image">${typeEmoji}</div>
+                    <div class="property-info">
+                        <span class="property-badge">${property.type}</span>
+                        <div class="property-title">${property.title}</div>
+                        <div class="property-location">📍 ${property.location}</div>
+                        <div class="property-details">
+                            <span>📐 ${property.size} م²</span>
+                            ${property.rooms > 0 ? `<span>🚪 ${property.rooms} غرف</span>` : ''}
+                            <span>✨ ${property.status}</span>
+                        </div>
+                        <div class="property-price">${property.price.toLocaleString()} ج.م</div>
+                    </div>
+                `;
+                
+                container.appendChild(card);
+            });
+        }
+        
+        // Filter buttons
+        document.querySelectorAll('.filter-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                currentFilter = btn.dataset.filter;
+                renderProperties();
+            });
+        });
+        
+        // Search
+        document.getElementById('searchInput').addEventListener('input', (e) => {
+            renderProperties(currentFilter, e.target.value);
+        });
+        
+        function viewProperty(property) {
+            const message = `${property.title}\n\n📍 ${property.location}\n📐 ${property.size} م²\n💰 ${property.price.toLocaleString()} ج.م\n✨ ${property.status}`;
+            
+            if (tg) {
+                tg.showPopup({
+                    title: property.title,
+                    message: message + '\n\nهل تريد التواصل؟',
+                    buttons: [
+                        {id: 'contact', type: 'default', text: '📞 تواصل'},
+                        {id: 'share', type: 'default', text: '📤 مشاركة'},
+                        {id: 'close', type: 'destructive', text: 'إغلاق'}
+                    ]
+                }, (buttonId) => {
+                    if (buttonId === 'contact') {
+                        tg.openTelegramLink('https://t.me/h_naga');
+                    } else if (buttonId === 'share') {
+                        tg.switchInlineQuery(`عقار: ${property.title} - ${property.price.toLocaleString()} ج.م`);
+                    }
+                });
+            } else {
+                alert(message);
+            }
+        }
+        
+        function openTelegram() {
+            if (tg) {
+                tg.openTelegramLink('https://t.me/h_naga');
+            } else {
+                window.open('https://t.me/h_naga', '_blank');
+            }
+        }
+        
+        // Load on start
+        loadProperties();
+        
+        // Main button
+        if (tg) {
+            tg.MainButton.setText('📞 تواصل معنا');
+            tg.MainButton.show();
+            tg.MainButton.onClick(() => openTelegram());
+        }
+    </script>
+</body>
+</html>
