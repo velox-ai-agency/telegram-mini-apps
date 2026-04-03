@@ -9,9 +9,9 @@ import json
 
 BOT_TOKEN = "8785087644:AAFK_Y5PLOblfBiU52k9eI6Y1kAaMw_wo_w"
 
-# Mini Apps URLs (will be hosted)
-REAL_ESTATE_APP_URL = "https://veloxai.work/apps/real-estate"
-NEWS_DASHBOARD_URL = "https://veloxai.work/apps/news-dashboard"
+# Mini Apps URLs (GitHub Pages)
+REAL_ESTATE_APP_URL = "https://velox-ai-agency.github.io/telegram-mini-apps/real-estate-app/"
+NEWS_DASHBOARD_URL = "https://velox-ai-agency.github.io/telegram-mini-apps/news-dashboard/"
 
 def set_bot_commands():
     """Set bot commands"""
